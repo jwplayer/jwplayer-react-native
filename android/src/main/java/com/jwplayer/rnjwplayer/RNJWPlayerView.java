@@ -23,6 +23,7 @@ import android.util.Log;
 import android.view.View;
 import android.view.View.MeasureSpec;
 import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
@@ -210,6 +211,7 @@ public class RNJWPlayerView extends RelativeLayout implements
     public JWPlayer mPlayer = null;
 
     private ViewGroup mRootView;
+    private boolean mIsFullscreenInRootView = false;
 
     // Props
     ReadableMap mConfig = null;
@@ -588,8 +590,17 @@ public class RNJWPlayerView extends RelativeLayout implements
             // Remove the old player view from the view hierarchy to prevent
             // the old UI controls from receiving touch events (fixes GitHub issue #188 crash)
             if (mPlayerView != null) {
-                removeView(mPlayerView);
+                // In fullscreen the player view sits under the activity's content root, not under this view.
+                ViewParent parent = mPlayerView.getParent();
+                if (parent instanceof ViewGroup) {
+                    ((ViewGroup) parent).removeView(mPlayerView);
+                }
                 mPlayerView = null;
+            }
+
+            if (mIsFullscreenInRootView) {
+                mIsFullscreenInRootView = false;
+                restoreWindowAfterFullscreen();
             }
 
             getReactContext().removeLifecycleEventListener(this);
@@ -813,6 +824,17 @@ public class RNJWPlayerView extends RelativeLayout implements
         itemUpdatePromise = playlistItemDecision;
     }
 
+    private void restoreWindowAfterFullscreen() {
+        mActivity.getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_VISIBLE // clear the hide system flags
+        );
+
+        // Enter portrait mode
+        if (portraitOnExitFullScreen) {
+            mActivity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        }
+    }
+
     private class fullscreenHandler implements FullscreenHandler {
         ViewGroup mPlayerViewContainer = (ViewGroup) mPlayerView.getParent();
         private View mDecorView;
@@ -844,10 +866,17 @@ public class RNJWPlayerView extends RelativeLayout implements
             // Initialize a new rendering surface.
             // mPlayerView.initializeSurface();
 
+            mIsFullscreenInRootView = true;
+
             // Add the JWPlayerView to the RootView as soon as the UI thread is ready.
+            final RNJWPlayer playerView = mPlayerView;
             mRootView.post(new Runnable() {
                 @Override
                 public void run() {
+                    // The player may have been destroyed before this ran.
+                    if (playerView != mPlayerView) {
+                        return;
+                    }
                     mRootView.addView(mPlayerView, new ViewGroup.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT,
                             ViewGroup.LayoutParams.MATCH_PARENT));
@@ -862,23 +891,22 @@ public class RNJWPlayerView extends RelativeLayout implements
 
         @Override
         public void onFullscreenExitRequested() {
-            mDecorView.setSystemUiVisibility(
-                    View.SYSTEM_UI_FLAG_VISIBLE // clear the hide system flags
-            );
-
-            // Enter portrait mode
-            if (portraitOnExitFullScreen) {
-                mActivity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
-            }
+            mIsFullscreenInRootView = false;
+            restoreWindowAfterFullscreen();
 
             // Remove the player view from the root ViewGroup.
             mRootView.removeView(mPlayerView);
 
             // As soon as the UI thread has finished processing the current message queue it
             // should add the JWPlayerView back to the list item.
+            final RNJWPlayer playerView = mPlayerView;
             mPlayerViewContainer.post(new Runnable() {
                 @Override
                 public void run() {
+                    // The player may have been destroyed before this ran.
+                    if (playerView != mPlayerView) {
+                        return;
+                    }
                     // View may not have been removed properly (especially if returning from PiP)
                     mPlayerViewContainer.removeView(mPlayerView);
 

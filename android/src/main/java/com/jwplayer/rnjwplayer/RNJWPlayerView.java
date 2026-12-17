@@ -6,6 +6,7 @@ import android.app.Activity;
 import android.app.ActivityManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.ActivityInfo;
@@ -20,6 +21,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.View.MeasureSpec;
 import android.view.ViewGroup;
@@ -29,6 +31,7 @@ import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.Lifecycle;
@@ -211,7 +214,18 @@ public class RNJWPlayerView extends RelativeLayout implements
     public JWPlayer mPlayer = null;
 
     private ViewGroup mRootView;
-    private boolean mIsFullscreenInRootView = false;
+    private boolean mIsFullscreen = false;
+    private FullscreenHandler mFullscreenHandler;
+
+    // An app that targets SDK 36 no longer gets Back as a key event on Android 16 and later, so the
+    // player view cannot catch it. Without this callback Back reaches the app's navigator, which
+    // pops the screen under the fullscreen player.
+    private final OnBackPressedCallback mFullscreenBackCallback = new OnBackPressedCallback(true) {
+        @Override
+        public void handleOnBackPressed() {
+            exitFullscreenOnBack();
+        }
+    };
 
     // Props
     ReadableMap mConfig = null;
@@ -586,7 +600,15 @@ public class RNJWPlayerView extends RelativeLayout implements
             );
 
             mPlayer = null;
-            
+
+            // Undo fullscreen through the handler, which closes the fullscreen dialog or restores the
+            // window right away. Asking the player would only take effect once the web player answers.
+            if (mIsFullscreen && mFullscreenHandler != null) {
+                mFullscreenHandler.onFullscreenExitRequested();
+            }
+            mFullscreenHandler = null;
+            setFullscreenState(false);
+
             // Remove the old player view from the view hierarchy to prevent
             // the old UI controls from receiving touch events (fixes GitHub issue #188 crash)
             if (mPlayerView != null) {
@@ -596,11 +618,6 @@ public class RNJWPlayerView extends RelativeLayout implements
                     ((ViewGroup) parent).removeView(mPlayerView);
                 }
                 mPlayerView = null;
-            }
-
-            if (mIsFullscreenInRootView) {
-                mIsFullscreenInRootView = false;
-                restoreWindowAfterFullscreen();
             }
 
             getReactContext().removeLifecycleEventListener(this);
@@ -681,11 +698,8 @@ public class RNJWPlayerView extends RelativeLayout implements
                     EventType.PIP_OPEN
             );
 
-            if (playerInModal) {
-                mPlayer.setFullscreenHandler(createModalFullscreenHandler());
-            } else {
-                mPlayer.setFullscreenHandler(new fullscreenHandler());
-            }
+            mFullscreenHandler = playerInModal ? createModalFullscreenHandler() : new fullscreenHandler();
+            mPlayer.setFullscreenHandler(mFullscreenHandler);
             mPlayer.allowBackgroundAudio(backgroundAudioEnabled);
 
             if (playlistItemCallbackEnabled) {
@@ -726,7 +740,19 @@ public class RNJWPlayerView extends RelativeLayout implements
                 mActivity,
                 mActivity,
                 android.R.style.Theme_Black_NoTitleBar_Fullscreen
-        );
+        ) {
+            @Override
+            public boolean onKey(DialogInterface dialogInterface, int keyCode, KeyEvent event) {
+                // Back stays with this dialog: forwarded to the activity it navigates the screen underneath.
+                return keyCode != KeyEvent.KEYCODE_BACK && super.onKey(dialogInterface, keyCode, event);
+            }
+
+            @Override
+            public void onBackPressed() {
+                // The dialog is not cancelable, so the default implementation ignores Back.
+                exitFullscreenOnBack();
+            }
+        };
 
         return new ExtensibleFullscreenHandler(
                 new DialogLayoutDelegate(
@@ -747,6 +773,7 @@ public class RNJWPlayerView extends RelativeLayout implements
                 // the default call for full-screen
                 mPlayer.allowFullscreenPortrait(!landscapeOnFullScreen);
                 super.onFullscreenRequested();
+                setFullscreenState(true);
                 // safely set it back on UI thread after work can be finished
                 final Handler handler = new Handler(Looper.getMainLooper());
                 handler.postDelayed(() -> {
@@ -763,6 +790,7 @@ public class RNJWPlayerView extends RelativeLayout implements
             @Override
             public void onFullscreenExitRequested() {
                 super.onFullscreenExitRequested();
+                setFullscreenState(false);
 
                 WritableMap eventExitFullscreen = Arguments.createMap();
                 eventExitFullscreen.putString("message", "onFullscreenExitRequested");
@@ -824,6 +852,21 @@ public class RNJWPlayerView extends RelativeLayout implements
         itemUpdatePromise = playlistItemDecision;
     }
 
+    private void setFullscreenState(boolean fullscreen) {
+        mIsFullscreen = fullscreen;
+        mFullscreenBackCallback.remove();
+        if (fullscreen) {
+            // Added on every entry so it sits above the callbacks React Native and the app added earlier.
+            mActivity.getOnBackPressedDispatcher().addCallback(mFullscreenBackCallback);
+        }
+    }
+
+    private void exitFullscreenOnBack() {
+        if (mPlayer != null) {
+            mPlayer.setFullscreen(false, false);
+        }
+    }
+
     private void restoreWindowAfterFullscreen() {
         mActivity.getWindow().getDecorView().setSystemUiVisibility(
                 View.SYSTEM_UI_FLAG_VISIBLE // clear the hide system flags
@@ -866,7 +909,7 @@ public class RNJWPlayerView extends RelativeLayout implements
             // Initialize a new rendering surface.
             // mPlayerView.initializeSurface();
 
-            mIsFullscreenInRootView = true;
+            setFullscreenState(true);
 
             // Add the JWPlayerView to the RootView as soon as the UI thread is ready.
             final RNJWPlayer playerView = mPlayerView;
@@ -891,7 +934,7 @@ public class RNJWPlayerView extends RelativeLayout implements
 
         @Override
         public void onFullscreenExitRequested() {
-            mIsFullscreenInRootView = false;
+            setFullscreenState(false);
             restoreWindowAfterFullscreen();
 
             // Remove the player view from the root ViewGroup.

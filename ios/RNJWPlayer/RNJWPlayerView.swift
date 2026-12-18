@@ -1817,8 +1817,11 @@ class RNJWPlayerView: UIView, JWPlayerDelegate, JWPlayerStateDelegate,
 
         for control:String? in controls {
             if (control != nil && !control!.isEmpty) {
-                let type:JWControlType = RCTConvert.JWControlType(control!)
-                _controls.append(type)
+                if let type = RCTConvert.JWControlType(control!) {
+                    _controls.append(type)
+                } else {
+                    print("RNJWPlayer: setVisibility ignoring unknown control '\(control!)'")
+                }
             }
          }
 

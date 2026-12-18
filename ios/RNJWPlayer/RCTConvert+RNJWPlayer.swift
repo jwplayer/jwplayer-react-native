@@ -102,7 +102,7 @@ extension RCTConvert {
         }
     }
 
-    static func JWControlType(_ value: String) -> JWControlType {
+    static func JWControlType(_ value: String) -> JWControlType? {
         switch value {
         case "forward":
             return .fastForwardButton
@@ -125,7 +125,7 @@ extension RCTConvert {
         case "fullscreen":
             return .fullscreenButton
         default:
-            return .fullscreenButton
+            return nil
         }
     }
 

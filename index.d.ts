@@ -1316,6 +1316,10 @@ declare module "@jwplayer/jwplayer-react-native" {
     setCurrentAudioTrack(index: number): void;
     setCurrentCaptions(index: number): void;
     getCurrentCaptions(): Promise<number | null>; 
+    /**
+     * Shows or hides individual control buttons. Unrecognised control names are ignored.
+     * @platform ios
+     */
     setVisibility(visibility: boolean, controls: JWControlType[]): void;
     /**
      * Reconfigures or recreates the player with a new configuration.

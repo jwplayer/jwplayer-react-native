@@ -869,6 +869,7 @@ the ad did not complete, but playback recovered on its own.
 | **Notification / lock-screen buttons** (`notificationButtons`) | ⚠️ `like` / `dislike` / `bookmark` commands only | ✅ | Platform-aware, see [Background Audio Notification Buttons](#8-background-audio-notification-buttons) |
 | **`audioFocusHandling`** | ❌ | ✅ | Android only; `onAudioFocusChange` fires on both, see [Audio Focus](#9-audio-focus) |
 | **Events delivered while in the background** | Not changed in 1.10.0 | ✅ From 1.10.0 | Use only `event.nativeEvent`, see [Event Delivery](#12-event-delivery) |
+| **`setVisibility`** (individual control buttons) | ✅ | ❌ No-op, group-level only via `uiConfig` | iOS only, see [README](../README.md#control-button-visibility) |
 | **Caption Styling** | ✅ Full | ❌ System settings | iOS only |
 | **FairPlay DRM** | ✅ | ❌ | iOS only |
 | **Widevine DRM** | ❌ | ✅ | Android only |

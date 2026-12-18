@@ -352,9 +352,11 @@ class RNJWPlayerView: UIView, JWPlayerDelegate, JWPlayerStateDelegate,
                         if let playerViewController = self.playerViewController {
                             playerViewController.player.loadPlaylist(items: items)
                             playerViewController.player.loadPlayerItemAt(index: 0)
+                            self.currentConfig = config
                         } else if let playerView = self.playerView {
                             playerView.player.loadPlaylist(items: items)
                             playerView.player.loadPlayerItemAt(index: 0)
+                            self.currentConfig = config
                         } else {
                             self.setNewConfig(config: config)
                         }
@@ -379,10 +381,12 @@ class RNJWPlayerView: UIView, JWPlayerDelegate, JWPlayerStateDelegate,
                         setNewConfig(config: config)
                     } else {
                         playerViewController.player.loadPlaylist(items: playlistArray)
+                        currentConfig = config
                     }
                 } else if let playerView = playerView {
                     // If you use player only, consider doing a simpliar check for PiP as above
                     playerView.player.loadPlaylist(items: playlistArray)
+                    currentConfig = config
                 } else {
                     setNewConfig(config: config)
                 }

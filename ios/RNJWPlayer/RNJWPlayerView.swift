@@ -366,12 +366,8 @@ class RNJWPlayerView: UIView, JWPlayerDelegate, JWPlayerStateDelegate,
 
                 var playlistArray = [JWPlayerItem]()
 
-                if let playlist = config["playlist"] as? [AnyObject] {
-                    for item in playlist {
-                        if let playerItem = try? getPlayerItem(item: item as! [String: Any]) {
-                            playlistArray.append(playerItem)
-                        }
-                    }
+                if let playlist = config["playlist"] as? [Any] {
+                    playlistArray = buildPlayerItems(from: playlist)
                 }
 
                 if let playerViewController = playerViewController {
@@ -702,11 +698,7 @@ class RNJWPlayerView: UIView, JWPlayerDelegate, JWPlayerStateDelegate,
                !parsed.isEmpty {
                 playlistArray = parsed
             } else if let playlist = config["playlist"] as? [[String: Any]] {
-                for item in playlist {
-                    if let playerItem = try? getPlayerItem(item: item) {
-                        playlistArray.append(playerItem)
-                    }
-                }
+                playlistArray = buildPlayerItems(from: playlist)
             }
 
             loadItems(playlistArray)
@@ -1264,6 +1256,28 @@ class RNJWPlayerView: UIView, JWPlayerDelegate, JWPlayerStateDelegate,
 
     // MARK: - RNJWPlayer config helpers
 
+    /// Builds items from a JS playlist array. An entry that is not an object or fails to build
+    /// is dropped, logged, and reported through `onPlayerWarning`.
+    func buildPlayerItems(from entries: [Any]) -> [JWPlayerItem] {
+        var items = [JWPlayerItem]()
+        for (index, entry) in entries.enumerated() {
+            guard let itemDict = entry as? [String: Any] else {
+                print("Playlist item \(index) skipped: not an object")
+                onPlayerWarning?(["warning": "Playlist item \(index) skipped: not an object", "code": 0])
+                continue
+            }
+            do {
+                items.append(try getPlayerItem(item: itemDict))
+            } catch {
+                let detail = (error as NSError).userInfo["description"] as? String ?? error.localizedDescription
+                print("Playlist item \(index) skipped: \(error)")
+                onPlayerWarning?(["warning": "Playlist item \(index) skipped: \(detail)",
+                                  "code": abs((error as NSError).code)])
+            }
+        }
+        return items
+    }
+
     func getPlayerItem(item: [String: Any]) throws -> JWPlayerItem {
         let itemBuilder = JWPlayerItemBuilder()
 
@@ -1286,14 +1300,13 @@ class RNJWPlayerView: UIView, JWPlayerDelegate, JWPlayerStateDelegate,
             
             for source in itemSources.compactMap({ $0 as? [String: Any] }) {
                 if let file = source["file"] as? String,
-                   let fileURL = URL(string: file),
-                   let label = source["label"] as? String,
-                   let isDefault = source["default"] as? Bool {
+                   let fileURL = URL(string: file) {
                     
                     let sourceBuilder = JWVideoSourceBuilder()
                     sourceBuilder.file(fileURL)
-                    sourceBuilder.label(label)
-                    sourceBuilder.defaultVideo(isDefault)
+                    // The SDK requires a label; JS may omit it.
+                    sourceBuilder.label(source["label"] as? String ?? "")
+                    sourceBuilder.defaultVideo(source["default"] as? Bool ?? false)
                     
                     if let sourceItem = try? sourceBuilder.build() {
                         sourcesArray.append(sourceItem)
@@ -1364,14 +1377,12 @@ class RNJWPlayerView: UIView, JWPlayerDelegate, JWPlayerStateDelegate,
             
             for trackItem in tracksItem.compactMap({ $0 as? [String: Any] }) {
                 if let file = trackItem["file"] as? String,
-                   let fileURL = URL(string: file),
-                   let label = trackItem["label"] as? String,
-                   let isDefault = trackItem["default"] as? Bool {
+                   let fileURL = URL(string: file) {
                     
                     let trackBuilder = JWCaptionTrackBuilder()
                     trackBuilder.file(fileURL)
-                    trackBuilder.label(label)
-                    trackBuilder.defaultTrack(isDefault)
+                    trackBuilder.label(trackItem["label"] as? String ?? "")
+                    trackBuilder.defaultTrack(trackItem["default"] as? Bool ?? false)
                     
                     if let track = try? trackBuilder.build() {
                         tracksArray.append(track)
@@ -1423,11 +1434,7 @@ class RNJWPlayerView: UIView, JWPlayerDelegate, JWPlayerStateDelegate,
         var playlistArray = [JWPlayerItem]()
 
         if let playlist = config["playlist"] as? [[String: Any]] {
-            for item in playlist {
-                if let playerItem = try? self.getPlayerItem(item: item) {
-                    playlistArray.append(playerItem)
-                }
-            }
+            playlistArray = buildPlayerItems(from: playlist)
             configBuilder.playlist(items: playlistArray)
         }
 

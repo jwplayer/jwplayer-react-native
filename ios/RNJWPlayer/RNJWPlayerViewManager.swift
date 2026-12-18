@@ -608,14 +608,8 @@ class RNJWPlayerViewManager: RCTViewManager {
                 return
             }
             
-            var playlistArray = [JWPlayerItem]()
-            
-            if let playlistArrayInput = playlist as? [[String: Any]] {
-                for item in playlistArrayInput {
-                    if let playerItem = try? view.getPlayerItem(item: item) {
-                        playlistArray.append(playerItem)
-                    }
-                }
+            if let playlistArrayInput = playlist as? [Any] {
+                let playlistArray = view.buildPlayerItems(from: playlistArrayInput)
                 
                 if let playerView = view.playerView {
                     playerView.player.loadPlaylist(items: playlistArray)

@@ -728,6 +728,38 @@ Timed metadata embedded in the stream (ID3, `EXT-X-DATERANGE` including SCTE-35 
 
 See [Metadata Events](./docs/METADATA-EVENTS.md) for the full payload reference and per-platform coverage, and the **Metadata Events** screen in the `Example` app for a live demo against public test streams.
 
+### Control Button Visibility
+
+`setVisibility(visibility, controls)` shows or hides individual control buttons. `controls` is an array of `"forward"`, `"rewind"`, `"pip"`, `"airplay"`, `"chromecast"`, `"next"`, `"previous"`, `"settings"`, `"languages"` or `"fullscreen"`. A name that is not in this list is ignored and a warning is logged.
+
+**iOS only.** On Android `setVisibility` does nothing, and visibility can only be set for groups of controls (see `uiConfig` in [Platform Differences](./docs/PLATFORM-DIFFERENCES.md#1-ui-configuration)).
+
+For example, to replace the previous button with your own that restarts the current item, or goes back one item when it has just started:
+
+```jsx
+const playerRef = useRef(null);
+const index = useRef(0);
+
+<JWPlayer
+  ref={playerRef}
+  config={config}
+  onPlayerReady={() => playerRef.current?.setVisibility(false, ['previous'])}
+  onPlaylistItem={({nativeEvent}) => {
+    index.current = nativeEvent.index ?? 0;
+  }}
+/>
+
+// Your own button, drawn over the player:
+const onPreviousPress = async () => {
+  const position = await playerRef.current?.position();
+  if (index.current > 0 && (position ?? 0) < 3) {
+    playerRef.current?.setPlaylistIndex(index.current - 1);
+  } else {
+    playerRef.current?.seekTo(0);
+  }
+};
+```
+
 <br /><br />
 
 ## Contributions

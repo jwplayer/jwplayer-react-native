@@ -254,7 +254,7 @@ declare module "@jwplayer/jwplayer-react-native" {
   }
   interface Source {
     file: string;
-    label: string;
+    label?: string;
     default?: boolean;
   }
 
@@ -262,7 +262,7 @@ declare module "@jwplayer/jwplayer-react-native" {
 
   interface Track {
     file: string;
-    label: string;
+    label?: string;
     kind: TrackKind;
     default?: boolean;
   }

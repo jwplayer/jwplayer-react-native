@@ -1376,6 +1376,10 @@ class RNJWPlayerView: UIView, JWPlayerDelegate, JWPlayerStateDelegate,
             var tracksArray = [JWMediaTrack]()
             
             for trackItem in tracksItem.compactMap({ $0 as? [String: Any] }) {
+                // Thumbnail and chapter tracks are not captions.
+                let kind = (trackItem["kind"] as? String)?.lowercased()
+                if kind == "thumbnails" || kind == "chapters" { continue }
+
                 if let file = trackItem["file"] as? String,
                    let fileURL = URL(string: file) {
                     

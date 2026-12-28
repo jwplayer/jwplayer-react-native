@@ -926,11 +926,10 @@ public class RNJWPlayerView extends RelativeLayout implements
                 mActivity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
             }
 
-            mPlayerViewContainer = (ViewGroup) mPlayerView.getParent();
-            endPlayerViewTransition();
-
-            // Remove the JWPlayerView from the list item.
-            if (mPlayerViewContainer != null) {
+            // Remove the JWPlayerView from the list item. It has no parent if a previous exit has not finished yet.
+            if (mPlayerView.getParent() != null) {
+                mPlayerViewContainer = (ViewGroup) mPlayerView.getParent();
+                endPlayerViewTransition();
                 mPlayerViewContainer.removeView(mPlayerView);
             }
 
@@ -948,6 +947,7 @@ public class RNJWPlayerView extends RelativeLayout implements
                     if (playerView != mPlayerView) {
                         return;
                     }
+                    detachPlayerView();
                     mRootView.addView(mPlayerView, new ViewGroup.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT,
                             ViewGroup.LayoutParams.MATCH_PARENT));
@@ -982,7 +982,7 @@ public class RNJWPlayerView extends RelativeLayout implements
                         return;
                     }
                     // View may not have been removed properly (especially if returning from PiP)
-                    mPlayerViewContainer.removeView(mPlayerView);
+                    detachPlayerView();
 
                     mPlayerViewContainer.addView(mPlayerView, new ViewGroup.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT,

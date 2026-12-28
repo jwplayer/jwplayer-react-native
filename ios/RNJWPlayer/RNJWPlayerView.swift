@@ -657,7 +657,7 @@ class RNJWPlayerView: UIView, JWPlayerDelegate, JWPlayerStateDelegate,
                 // swap to take effect so the receiver picks up the new content.
                 playerViewController.player.loadPlayerItemAt(index: 0)
                 if playlistItemCallback {
-                    self.setupPlaylistItemCallback()
+                    self.setupPlaylistItemCallback(on: playerViewController.player)
                 }
                 print("Playlist loaded during cast session (items: \(items.count))")
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
@@ -737,7 +737,7 @@ class RNJWPlayerView: UIView, JWPlayerDelegate, JWPlayerStateDelegate,
                 self.currentConfig = config
                 playerViewController.player.configurePlayer(with: preBuilt)
                 if playlistItemCallback {
-                    self.setupPlaylistItemCallback()
+                    self.setupPlaylistItemCallback(on: playerViewController.player)
                 }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
                     guard let self = self else { return }
@@ -778,7 +778,7 @@ class RNJWPlayerView: UIView, JWPlayerDelegate, JWPlayerStateDelegate,
 
             // Setup playlist item callback if needed
             if playlistItemCallback {
-                setupPlaylistItemCallback()
+                setupPlaylistItemCallback(on: playerViewController.player)
             }
 
             // Fullscreen state is automatically preserved by the view controller
@@ -987,7 +987,7 @@ class RNJWPlayerView: UIView, JWPlayerDelegate, JWPlayerStateDelegate,
                 }
 
                 if playlistItemCallback == true {
-                    self.setupPlaylistItemCallback()
+                    self.setupPlaylistItemCallback(on: viewOnly == true ? playerView?.player : playerViewController?.player)
                 }
 
             } catch {
@@ -1004,9 +1004,9 @@ class RNJWPlayerView: UIView, JWPlayerDelegate, JWPlayerStateDelegate,
         }
     }
 
-    func setupPlaylistItemCallback() {
+    func setupPlaylistItemCallback(on player: JWPlayerProtocol?) {
         hasTriggeredFirstPlaylistItemCallback = false
-        playerViewController.player.setPlaylistItemCallback { [weak self] item, index, completion in
+        player?.setPlaylistItemCallback { [weak self] item, index, completion in
             print("setPlaylistItemCallback called with index \(index)")
             guard let self = self else {
                 print("setPlaylistItemCallback: self is nil, resuming normally")

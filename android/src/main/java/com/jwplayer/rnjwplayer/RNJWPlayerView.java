@@ -601,6 +601,8 @@ public class RNJWPlayerView extends RelativeLayout implements
 
             mPlayer = null;
 
+            showViewsHiddenForPip();
+
             // Undo fullscreen through the handler, which closes the fullscreen dialog or restores the
             // window right away. Asking the player would only take effect once the web player answers.
             if (mIsFullscreen && mFullscreenHandler != null) {
@@ -612,11 +614,7 @@ public class RNJWPlayerView extends RelativeLayout implements
             // Remove the old player view from the view hierarchy to prevent
             // the old UI controls from receiving touch events (fixes GitHub issue #188 crash)
             if (mPlayerView != null) {
-                // In fullscreen the player view sits under the activity's content root, not under this view.
-                ViewParent parent = mPlayerView.getParent();
-                if (parent instanceof ViewGroup) {
-                    ((ViewGroup) parent).removeView(mPlayerView);
-                }
+                detachPlayerView();
                 mPlayerView = null;
             }
 
@@ -629,6 +627,14 @@ public class RNJWPlayerView extends RelativeLayout implements
             doUnbindService();
             
             isDestroying = false; // Reset flag for potential reuse
+        }
+    }
+
+    private void detachPlayerView() {
+        // In fullscreen and PiP the player view sits under the activity's content root, not under this view.
+        ViewParent parent = mPlayerView.getParent();
+        if (parent instanceof ViewGroup) {
+            ((ViewGroup) parent).removeView(mPlayerView);
         }
     }
 
@@ -998,7 +1004,14 @@ public class RNJWPlayerView extends RelativeLayout implements
         }
     }
 
-    private ArrayList<Integer> rootViewChildrenOriginalVisibility = new ArrayList<Integer>();
+    private final Map<View, Integer> rootViewChildrenOriginalVisibility = new HashMap<>();
+
+    private void showViewsHiddenForPip() {
+        for (Map.Entry<View, Integer> entry : rootViewChildrenOriginalVisibility.entrySet()) {
+            entry.getKey().setVisibility(entry.getValue());
+        }
+        rootViewChildrenOriginalVisibility.clear();
+    }
 
     private class PipHandlerReceiver extends BroadcastReceiver {
 
@@ -1021,17 +1034,13 @@ public class RNJWPlayerView extends RelativeLayout implements
 
                     if (intent.getBooleanExtra("isInPictureInPictureMode", false)) {
                         // Going into Picture in Picture
-                        ViewGroup parent = (ViewGroup) mPlayerView.getParent();
-
                         // Remove the player view temporarily
-                        if (parent != null) {
-                            parent.removeView(mPlayerView);
-                        }
+                        detachPlayerView();
 
                         // Hide all views but player view and keep a handle on them for later
                         for (int i = 0; i < rootView.getChildCount(); i++) {
                             if (rootView.getChildAt(i) != mPlayerView) {
-                                rootViewChildrenOriginalVisibility.add(rootView.getChildAt(i).getVisibility());
+                                rootViewChildrenOriginalVisibility.put(rootView.getChildAt(i), rootView.getChildAt(i).getVisibility());
                                 rootView.getChildAt(i).setVisibility(View.GONE);
                             }
                         }
@@ -1049,15 +1058,11 @@ public class RNJWPlayerView extends RelativeLayout implements
                             mPlayer.setFullscreen(false, true);
                         }
 
-                        // Strip player view
-                        rootView.removeView(mPlayerView);
+                        // Strip player view, which is not under the root if the player was recreated during PiP
+                        detachPlayerView();
 
                         // Add visibility back to  any other controls
-                        for (int i = 0; i < rootView.getChildCount(); i++) {
-                            rootView.getChildAt(i).setVisibility(rootViewChildrenOriginalVisibility.get(i));
-                        }
-                        // Clear our list of views
-                        rootViewChildrenOriginalVisibility.clear();
+                        showViewsHiddenForPip();
                         // Add player view back in main spot
                         addView(mPlayerView, 0, layoutParams);
                     }

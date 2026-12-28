@@ -857,7 +857,8 @@ public class RNJWPlayerView extends RelativeLayout implements
         mFullscreenBackCallback.remove();
         if (fullscreen) {
             // Added on every entry so it sits above the callbacks React Native and the app added earlier.
-            mActivity.getOnBackPressedDispatcher().addCallback(mFullscreenBackCallback);
+            // Tied to the activity's lifecycle because React Native re-adds its own callback on every start.
+            mActivity.getOnBackPressedDispatcher().addCallback(mActivity, mFullscreenBackCallback);
         }
     }
 

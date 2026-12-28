@@ -1063,7 +1063,8 @@ public class RNJWPlayerView extends RelativeLayout implements
 
                         // Hide all views but player view and keep a handle on them for later
                         for (int i = 0; i < rootView.getChildCount(); i++) {
-                            if (rootView.getChildAt(i) != mPlayerView) {
+                            // Views already gone may have been hidden by another player, which shows them again itself
+                            if (rootView.getChildAt(i) != mPlayerView && rootView.getChildAt(i).getVisibility() != View.GONE) {
                                 rootViewChildrenOriginalVisibility.put(rootView.getChildAt(i), rootView.getChildAt(i).getVisibility());
                                 rootView.getChildAt(i).setVisibility(View.GONE);
                             }

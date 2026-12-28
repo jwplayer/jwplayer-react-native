@@ -168,13 +168,6 @@ class RNJWPlayerView: UIView, JWPlayerDelegate, JWPlayerStateDelegate,
         NotificationCenter.default.removeObserver(self, name:UIApplication.willEnterForegroundNotification, object:nil)
         NotificationCenter.default.removeObserver(self, name:AVAudioSession.routeChangeNotification, object:nil)
 
-        if (playerViewController != nil) || (playerView != nil) {
-//            playerViewController.player.currentItem!.removeObserver(self, forKeyPath:"playbackLikelyToKeepUp", context:nil)
-            if (playerView != nil) {
-                NotificationCenter.default.removeObserver(self, forKeyPath:"isPictureInPicturePossible", context:nil)
-            }
-        }
-
         self.removePlayerView()
         self.dismissPlayerViewController()
 
@@ -1670,8 +1663,6 @@ class RNJWPlayerView: UIView, JWPlayerDelegate, JWPlayerStateDelegate,
         if pipEnabled {
             let pipController:AVPictureInPictureController! = playerView.pictureInPictureController
             pipController.delegate = self
-
-            pipController.addObserver(self, forKeyPath:"isPictureInPicturePossible", options:[.new, .initial], context:nil)
         }
 
         self.addSubview(self.playerView)
@@ -2068,22 +2059,6 @@ class RNJWPlayerView: UIView, JWPlayerDelegate, JWPlayerStateDelegate,
     }
 
     // MARK: - AV Picture In Picture Delegate
-
-    override func observeValue(forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey : Any]?, context: UnsafeMutableRawPointer?) {
-//        if let playerView = playerView {
-//            if keyPath == "playbackLikelyToKeepUp" {
-//                playerView.player.play()
-//            }
-//        } else if let playerViewController = playerViewController {
-//            if keyPath == "playbackLikelyToKeepUp" {
-//                playerViewController.player.play()
-//            }
-//        }
-//
-        if let keyPath = keyPath, keyPath == "isPictureInPicturePossible", let playerView = playerView, object as? AVPictureInPictureController == playerView.pictureInPictureController {
-            // Your code here for handling isPictureInPicturePossible
-        }
-    }
 
     func pictureInPictureControllerDidStopPictureInPicture(_ pictureInPictureController:AVPictureInPictureController) {
         // Handle any pending content switch

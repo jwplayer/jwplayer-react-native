@@ -864,7 +864,7 @@ public class RNJWPlayerView extends RelativeLayout implements
 
     private void exitFullscreenOnBack() {
         if (mPlayer != null) {
-            mPlayer.setFullscreen(false, false);
+            mPlayer.setFullscreen(false, true);
         }
     }
 

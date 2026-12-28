@@ -20,7 +20,7 @@ public class RNJWPlayer extends JWPlayerView {
         // Exit fullscreen or perform the action requested
         if (event.getKeyCode() == KeyEvent.KEYCODE_BACK && this.getPlayer().getFullscreen()) {
             if (event.getAction() == KeyEvent.ACTION_UP) {
-                this.getPlayer().setFullscreen(false,false);
+                this.getPlayer().setFullscreen(false,true);
             }
             return true;
         }
@@ -59,7 +59,7 @@ public class RNJWPlayer extends JWPlayerView {
             }
         } else if (newConfig.orientation==Configuration.ORIENTATION_PORTRAIT) {
             if (exitFullScreenOnPortrait) {
-                this.getPlayer().setFullscreen(false,false);
+                this.getPlayer().setFullscreen(false,true);
             }
         }
     }
@@ -67,7 +67,7 @@ public class RNJWPlayer extends JWPlayerView {
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK && this.getPlayer().getFullscreen()) {
-            this.getPlayer().setFullscreen(false,false);
+            this.getPlayer().setFullscreen(false,true);
             return true;
         }
 

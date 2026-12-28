@@ -215,6 +215,8 @@ public class RNJWPlayerView extends RelativeLayout implements
 
     private ViewGroup mRootView;
     private boolean mIsFullscreen = false;
+    // The SDK posts its calls to this handler, so one can still arrive after the player was destroyed
+    // or recreated. The handlers ignore calls once they are no longer the current one.
     private FullscreenHandler mFullscreenHandler;
 
     // An app that targets SDK 36 no longer gets Back as a key event on Android 16 and later, so the
@@ -775,9 +777,13 @@ public class RNJWPlayerView extends RelativeLayout implements
         ) {
             @Override
             public void onFullscreenRequested() {
+                if (mFullscreenHandler != this) {
+                    return;
+                }
                 // if landscape is priorty we have to turn off full-screen portrait before allowing
                 // the default call for full-screen
                 mPlayer.allowFullscreenPortrait(!landscapeOnFullScreen);
+                endPlayerViewTransition();
                 super.onFullscreenRequested();
                 setFullscreenState(true);
                 // safely set it back on UI thread after work can be finished
@@ -795,6 +801,9 @@ public class RNJWPlayerView extends RelativeLayout implements
 
             @Override
             public void onFullscreenExitRequested() {
+                if (mFullscreenHandler != this) {
+                    return;
+                }
                 super.onFullscreenExitRequested();
                 setFullscreenState(false);
 
@@ -868,6 +877,14 @@ public class RNJWPlayerView extends RelativeLayout implements
         }
     }
 
+    /** While its screen animates away the player view keeps its parent even after removeView(), so it can't be moved. */
+    private void endPlayerViewTransition() {
+        ViewParent parent = mPlayerView.getParent();
+        if (parent instanceof ViewGroup) {
+            ((ViewGroup) parent).endViewTransition(mPlayerView);
+        }
+    }
+
     private void exitFullscreenOnBack() {
         if (mPlayer != null) {
             mPlayer.setFullscreen(false, true);
@@ -891,6 +908,9 @@ public class RNJWPlayerView extends RelativeLayout implements
 
         @Override
         public void onFullscreenRequested() {
+            if (mFullscreenHandler != this) {
+                return;
+            }
             mDecorView = mActivity.getWindow().getDecorView();
 
             // Hide system ui
@@ -907,6 +927,7 @@ public class RNJWPlayerView extends RelativeLayout implements
             }
 
             mPlayerViewContainer = (ViewGroup) mPlayerView.getParent();
+            endPlayerViewTransition();
 
             // Remove the JWPlayerView from the list item.
             if (mPlayerViewContainer != null) {
@@ -941,6 +962,9 @@ public class RNJWPlayerView extends RelativeLayout implements
 
         @Override
         public void onFullscreenExitRequested() {
+            if (mFullscreenHandler != this) {
+                return;
+            }
             setFullscreenState(false);
             restoreWindowAfterFullscreen();
 
@@ -954,7 +978,7 @@ public class RNJWPlayerView extends RelativeLayout implements
                 @Override
                 public void run() {
                     // The player may have been destroyed before this ran.
-                    if (playerView != mPlayerView) {
+                    if (mPlayerView == null || playerView != mPlayerView) {
                         return;
                     }
                     // View may not have been removed properly (especially if returning from PiP)

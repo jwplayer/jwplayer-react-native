@@ -1640,7 +1640,7 @@ class RNJWPlayerView: UIView, JWPlayerDelegate, JWPlayerStateDelegate,
     // MARK: - JWPlayer View helpers
 
     func setupPlayerView(config: [String: Any], playerConfig: JWPlayerConfiguration) {
-        playerView = JWPlayerView(frame:self.superview!.frame)
+        playerView = JWPlayerView(frame: self.bounds)
 
         playerView.delegate = self
         playerView.player.delegate = self

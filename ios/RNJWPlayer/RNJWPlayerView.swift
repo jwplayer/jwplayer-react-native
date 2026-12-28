@@ -1662,8 +1662,8 @@ class RNJWPlayerView: UIView, JWPlayerDelegate, JWPlayerStateDelegate,
         playerView.player.configurePlayer(with: playerConfig)
 
         if pipEnabled {
-            let pipController:AVPictureInPictureController! = playerView.pictureInPictureController
-            pipController.delegate = self
+            // nil where the device does not support Picture in Picture.
+            playerView.pictureInPictureController?.delegate = self
         }
 
         self.addSubview(self.playerView)

@@ -990,15 +990,7 @@ public class RNJWPlayerView extends RelativeLayout implements
                     mPlayerViewContainer.addView(mPlayerView, new ViewGroup.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT,
                             ViewGroup.LayoutParams.MATCH_PARENT));
-                    // returning from full-screen portrait requires a different measure
-                    if (mActivity.getResources().getConfiguration().orientation == ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                    ) {
-                        mPlayerView.layout(mPlayerView.getLeft(), mPlayerViewContainer.getTop(),
-                                mPlayerViewContainer.getMeasuredWidth(), mPlayerViewContainer.getBottom());
-                    } else {
-                        mPlayerView.layout(mPlayerViewContainer.getLeft(), mPlayerViewContainer.getTop(),
-                                mPlayerViewContainer.getRight(), mPlayerViewContainer.getBottom());
-                    }
+                    mPlayerView.layout(0, 0, mPlayerViewContainer.getWidth(), mPlayerViewContainer.getHeight());
                 }
             });
 

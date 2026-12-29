@@ -442,7 +442,8 @@ public class RNJWPlayerView extends RelativeLayout implements
         
         // Standard React Native layout handling
         // Since we're no longer constantly swapping views, this is simpler
-        if (mPlayerView != null) {
+        // In fullscreen and PiP the player view is laid out by the window it was moved to
+        if (mPlayerView != null && mPlayerView.getParent() == this) {
             mPlayerView.layout(0, 0, r - l, b - t);
         }
     }
@@ -1092,6 +1093,7 @@ public class RNJWPlayerView extends RelativeLayout implements
                         showViewsHiddenForPip();
                         // Add player view back in main spot
                         addView(mPlayerView, 0, layoutParams);
+                        mPlayerView.layout(0, 0, getWidth(), getHeight());
                     }
                 }
             }

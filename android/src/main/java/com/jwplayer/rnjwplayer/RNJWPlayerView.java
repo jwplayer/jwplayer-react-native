@@ -805,6 +805,8 @@ public class RNJWPlayerView extends RelativeLayout implements
                     return;
                 }
                 super.onFullscreenExitRequested();
+                // React Native does not lay out the player again when it comes back from the dialog
+                mPlayerView.layout(0, 0, getWidth(), getHeight());
                 setFullscreenState(false);
 
                 WritableMap eventExitFullscreen = Arguments.createMap();

@@ -168,13 +168,6 @@ class RNJWPlayerView: UIView, JWPlayerDelegate, JWPlayerStateDelegate,
         NotificationCenter.default.removeObserver(self, name:UIApplication.willEnterForegroundNotification, object:nil)
         NotificationCenter.default.removeObserver(self, name:AVAudioSession.routeChangeNotification, object:nil)
 
-        if (playerViewController != nil) || (playerView != nil) {
-//            playerViewController.player.currentItem!.removeObserver(self, forKeyPath:"playbackLikelyToKeepUp", context:nil)
-            if (playerView != nil) {
-                NotificationCenter.default.removeObserver(self, forKeyPath:"isPictureInPicturePossible", context:nil)
-            }
-        }
-
         self.removePlayerView()
         self.dismissPlayerViewController()
 
@@ -657,7 +650,7 @@ class RNJWPlayerView: UIView, JWPlayerDelegate, JWPlayerStateDelegate,
                 // swap to take effect so the receiver picks up the new content.
                 playerViewController.player.loadPlayerItemAt(index: 0)
                 if playlistItemCallback {
-                    self.setupPlaylistItemCallback()
+                    self.setupPlaylistItemCallback(on: playerViewController.player)
                 }
                 print("Playlist loaded during cast session (items: \(items.count))")
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
@@ -737,7 +730,7 @@ class RNJWPlayerView: UIView, JWPlayerDelegate, JWPlayerStateDelegate,
                 self.currentConfig = config
                 playerViewController.player.configurePlayer(with: preBuilt)
                 if playlistItemCallback {
-                    self.setupPlaylistItemCallback()
+                    self.setupPlaylistItemCallback(on: playerViewController.player)
                 }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
                     guard let self = self else { return }
@@ -778,7 +771,7 @@ class RNJWPlayerView: UIView, JWPlayerDelegate, JWPlayerStateDelegate,
 
             // Setup playlist item callback if needed
             if playlistItemCallback {
-                setupPlaylistItemCallback()
+                setupPlaylistItemCallback(on: playerViewController.player)
             }
 
             // Fullscreen state is automatically preserved by the view controller
@@ -987,7 +980,7 @@ class RNJWPlayerView: UIView, JWPlayerDelegate, JWPlayerStateDelegate,
                 }
 
                 if playlistItemCallback == true {
-                    self.setupPlaylistItemCallback()
+                    self.setupPlaylistItemCallback(on: viewOnly == true ? playerView?.player : playerViewController?.player)
                 }
 
             } catch {
@@ -1004,9 +997,9 @@ class RNJWPlayerView: UIView, JWPlayerDelegate, JWPlayerStateDelegate,
         }
     }
 
-    func setupPlaylistItemCallback() {
+    func setupPlaylistItemCallback(on player: JWPlayerProtocol?) {
         hasTriggeredFirstPlaylistItemCallback = false
-        playerViewController.player.setPlaylistItemCallback { [weak self] item, index, completion in
+        player?.setPlaylistItemCallback { [weak self] item, index, completion in
             print("setPlaylistItemCallback called with index \(index)")
             guard let self = self else {
                 print("setPlaylistItemCallback: self is nil, resuming normally")
@@ -1647,7 +1640,8 @@ class RNJWPlayerView: UIView, JWPlayerDelegate, JWPlayerStateDelegate,
     // MARK: - JWPlayer View helpers
 
     func setupPlayerView(config: [String: Any], playerConfig: JWPlayerConfiguration) {
-        playerView = JWPlayerView(frame:self.superview!.frame)
+        removePlayerView()
+        playerView = JWPlayerView(frame: self.bounds)
 
         playerView.delegate = self
         playerView.player.delegate = self
@@ -1668,10 +1662,8 @@ class RNJWPlayerView: UIView, JWPlayerDelegate, JWPlayerStateDelegate,
         playerView.player.configurePlayer(with: playerConfig)
 
         if pipEnabled {
-            let pipController:AVPictureInPictureController! = playerView.pictureInPictureController
-            pipController.delegate = self
-
-            pipController.addObserver(self, forKeyPath:"isPictureInPicturePossible", options:[.new, .initial], context:nil)
+            // nil where the device does not support Picture in Picture.
+            playerView.pictureInPictureController?.delegate = self
         }
 
         self.addSubview(self.playerView)
@@ -2068,22 +2060,6 @@ class RNJWPlayerView: UIView, JWPlayerDelegate, JWPlayerStateDelegate,
     }
 
     // MARK: - AV Picture In Picture Delegate
-
-    override func observeValue(forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey : Any]?, context: UnsafeMutableRawPointer?) {
-//        if let playerView = playerView {
-//            if keyPath == "playbackLikelyToKeepUp" {
-//                playerView.player.play()
-//            }
-//        } else if let playerViewController = playerViewController {
-//            if keyPath == "playbackLikelyToKeepUp" {
-//                playerViewController.player.play()
-//            }
-//        }
-//
-        if let keyPath = keyPath, keyPath == "isPictureInPicturePossible", let playerView = playerView, object as? AVPictureInPictureController == playerView.pictureInPictureController {
-            // Your code here for handling isPictureInPicturePossible
-        }
-    }
 
     func pictureInPictureControllerDidStopPictureInPicture(_ pictureInPictureController:AVPictureInPictureController) {
         // Handle any pending content switch

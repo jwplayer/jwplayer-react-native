@@ -2,10 +2,11 @@ import AVFoundation
 import React
 import JWPlayerKit
 
+// Public so the separate Objective-C target can link it in Swift Package Manager Release builds.
 @objc(RNJWPlayerViewManager)
-class RNJWPlayerViewManager: RCTViewManager {
+public class RNJWPlayerViewManager: RCTViewManager {
     
-    override func view() -> UIView {
+    public override func view() -> UIView {
         return RNJWPlayerView()
     }
     
@@ -13,7 +14,7 @@ class RNJWPlayerViewManager: RCTViewManager {
         return bridge.uiManager.methodQueue
     }
     
-    override class func requiresMainQueueSetup() -> Bool {
+    public override class func requiresMainQueueSetup() -> Bool {
         return true
     }
     

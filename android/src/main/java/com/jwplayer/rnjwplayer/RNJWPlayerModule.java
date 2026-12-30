@@ -344,7 +344,7 @@ public class RNJWPlayerModule extends ReactContextBaseJavaModule {
         new Handler(Looper.getMainLooper()).post(() -> {
             RNJWPlayerView playerView = getPlayerView(reactTag);
             if (playerView != null && playerView.mPlayerView != null) {
-                playerView.mPlayerView.getPlayer().setFullscreen(fullscreen, fullscreen);
+                playerView.mPlayerView.getPlayer().setFullscreen(fullscreen, true);
             }
         });
     }

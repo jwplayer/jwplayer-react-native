@@ -215,6 +215,8 @@ public class RNJWPlayerView extends RelativeLayout implements
 
     private ViewGroup mRootView;
     private boolean mIsFullscreen = false;
+    // The SDK posts its calls to this handler, so one can still arrive after the player was destroyed
+    // or recreated. The handlers ignore calls once they are no longer the current one.
     private FullscreenHandler mFullscreenHandler;
 
     // An app that targets SDK 36 no longer gets Back as a key event on Android 16 and later, so the
@@ -440,7 +442,8 @@ public class RNJWPlayerView extends RelativeLayout implements
         
         // Standard React Native layout handling
         // Since we're no longer constantly swapping views, this is simpler
-        if (mPlayerView != null) {
+        // In fullscreen and PiP the player view is laid out by the window it was moved to
+        if (mPlayerView != null && mPlayerView.getParent() == this) {
             mPlayerView.layout(0, 0, r - l, b - t);
         }
     }
@@ -601,6 +604,8 @@ public class RNJWPlayerView extends RelativeLayout implements
 
             mPlayer = null;
 
+            showViewsHiddenForPip();
+
             // Undo fullscreen through the handler, which closes the fullscreen dialog or restores the
             // window right away. Asking the player would only take effect once the web player answers.
             if (mIsFullscreen && mFullscreenHandler != null) {
@@ -612,11 +617,7 @@ public class RNJWPlayerView extends RelativeLayout implements
             // Remove the old player view from the view hierarchy to prevent
             // the old UI controls from receiving touch events (fixes GitHub issue #188 crash)
             if (mPlayerView != null) {
-                // In fullscreen the player view sits under the activity's content root, not under this view.
-                ViewParent parent = mPlayerView.getParent();
-                if (parent instanceof ViewGroup) {
-                    ((ViewGroup) parent).removeView(mPlayerView);
-                }
+                detachPlayerView();
                 mPlayerView = null;
             }
 
@@ -629,6 +630,14 @@ public class RNJWPlayerView extends RelativeLayout implements
             doUnbindService();
             
             isDestroying = false; // Reset flag for potential reuse
+        }
+    }
+
+    private void detachPlayerView() {
+        // In fullscreen and PiP the player view sits under the activity's content root, not under this view.
+        ViewParent parent = mPlayerView.getParent();
+        if (parent instanceof ViewGroup) {
+            ((ViewGroup) parent).removeView(mPlayerView);
         }
     }
 
@@ -769,9 +778,13 @@ public class RNJWPlayerView extends RelativeLayout implements
         ) {
             @Override
             public void onFullscreenRequested() {
+                if (mFullscreenHandler != this) {
+                    return;
+                }
                 // if landscape is priorty we have to turn off full-screen portrait before allowing
                 // the default call for full-screen
                 mPlayer.allowFullscreenPortrait(!landscapeOnFullScreen);
+                endPlayerViewTransition();
                 super.onFullscreenRequested();
                 setFullscreenState(true);
                 // safely set it back on UI thread after work can be finished
@@ -789,7 +802,12 @@ public class RNJWPlayerView extends RelativeLayout implements
 
             @Override
             public void onFullscreenExitRequested() {
+                if (mFullscreenHandler != this) {
+                    return;
+                }
                 super.onFullscreenExitRequested();
+                // React Native does not lay out the player again when it comes back from the dialog
+                mPlayerView.layout(0, 0, getWidth(), getHeight());
                 setFullscreenState(false);
 
                 WritableMap eventExitFullscreen = Arguments.createMap();
@@ -857,13 +875,22 @@ public class RNJWPlayerView extends RelativeLayout implements
         mFullscreenBackCallback.remove();
         if (fullscreen) {
             // Added on every entry so it sits above the callbacks React Native and the app added earlier.
-            mActivity.getOnBackPressedDispatcher().addCallback(mFullscreenBackCallback);
+            // Tied to the activity's lifecycle because React Native re-adds its own callback on every start.
+            mActivity.getOnBackPressedDispatcher().addCallback(mActivity, mFullscreenBackCallback);
+        }
+    }
+
+    /** While its screen animates away the player view keeps its parent even after removeView(), so it can't be moved. */
+    private void endPlayerViewTransition() {
+        ViewParent parent = mPlayerView.getParent();
+        if (parent instanceof ViewGroup) {
+            ((ViewGroup) parent).endViewTransition(mPlayerView);
         }
     }
 
     private void exitFullscreenOnBack() {
         if (mPlayer != null) {
-            mPlayer.setFullscreen(false, false);
+            mPlayer.setFullscreen(false, true);
         }
     }
 
@@ -884,6 +911,9 @@ public class RNJWPlayerView extends RelativeLayout implements
 
         @Override
         public void onFullscreenRequested() {
+            if (mFullscreenHandler != this) {
+                return;
+            }
             mDecorView = mActivity.getWindow().getDecorView();
 
             // Hide system ui
@@ -899,10 +929,10 @@ public class RNJWPlayerView extends RelativeLayout implements
                 mActivity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
             }
 
-            mPlayerViewContainer = (ViewGroup) mPlayerView.getParent();
-
-            // Remove the JWPlayerView from the list item.
-            if (mPlayerViewContainer != null) {
+            // Remove the JWPlayerView from the list item. It has no parent if a previous exit has not finished yet.
+            if (mPlayerView.getParent() != null) {
+                mPlayerViewContainer = (ViewGroup) mPlayerView.getParent();
+                endPlayerViewTransition();
                 mPlayerViewContainer.removeView(mPlayerView);
             }
 
@@ -920,6 +950,7 @@ public class RNJWPlayerView extends RelativeLayout implements
                     if (playerView != mPlayerView) {
                         return;
                     }
+                    detachPlayerView();
                     mRootView.addView(mPlayerView, new ViewGroup.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT,
                             ViewGroup.LayoutParams.MATCH_PARENT));
@@ -934,6 +965,9 @@ public class RNJWPlayerView extends RelativeLayout implements
 
         @Override
         public void onFullscreenExitRequested() {
+            if (mFullscreenHandler != this) {
+                return;
+            }
             setFullscreenState(false);
             restoreWindowAfterFullscreen();
 
@@ -947,24 +981,16 @@ public class RNJWPlayerView extends RelativeLayout implements
                 @Override
                 public void run() {
                     // The player may have been destroyed before this ran.
-                    if (playerView != mPlayerView) {
+                    if (mPlayerView == null || playerView != mPlayerView) {
                         return;
                     }
                     // View may not have been removed properly (especially if returning from PiP)
-                    mPlayerViewContainer.removeView(mPlayerView);
+                    detachPlayerView();
 
                     mPlayerViewContainer.addView(mPlayerView, new ViewGroup.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT,
                             ViewGroup.LayoutParams.MATCH_PARENT));
-                    // returning from full-screen portrait requires a different measure
-                    if (mActivity.getResources().getConfiguration().orientation == ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                    ) {
-                        mPlayerView.layout(mPlayerView.getLeft(), mPlayerViewContainer.getTop(),
-                                mPlayerViewContainer.getMeasuredWidth(), mPlayerViewContainer.getBottom());
-                    } else {
-                        mPlayerView.layout(mPlayerViewContainer.getLeft(), mPlayerViewContainer.getTop(),
-                                mPlayerViewContainer.getRight(), mPlayerViewContainer.getBottom());
-                    }
+                    mPlayerView.layout(0, 0, mPlayerViewContainer.getWidth(), mPlayerViewContainer.getHeight());
                 }
             });
 
@@ -997,7 +1023,14 @@ public class RNJWPlayerView extends RelativeLayout implements
         }
     }
 
-    private ArrayList<Integer> rootViewChildrenOriginalVisibility = new ArrayList<Integer>();
+    private final Map<View, Integer> rootViewChildrenOriginalVisibility = new HashMap<>();
+
+    private void showViewsHiddenForPip() {
+        for (Map.Entry<View, Integer> entry : rootViewChildrenOriginalVisibility.entrySet()) {
+            entry.getKey().setVisibility(entry.getValue());
+        }
+        rootViewChildrenOriginalVisibility.clear();
+    }
 
     private class PipHandlerReceiver extends BroadcastReceiver {
 
@@ -1020,17 +1053,14 @@ public class RNJWPlayerView extends RelativeLayout implements
 
                     if (intent.getBooleanExtra("isInPictureInPictureMode", false)) {
                         // Going into Picture in Picture
-                        ViewGroup parent = (ViewGroup) mPlayerView.getParent();
-
                         // Remove the player view temporarily
-                        if (parent != null) {
-                            parent.removeView(mPlayerView);
-                        }
+                        detachPlayerView();
 
                         // Hide all views but player view and keep a handle on them for later
                         for (int i = 0; i < rootView.getChildCount(); i++) {
-                            if (rootView.getChildAt(i) != mPlayerView) {
-                                rootViewChildrenOriginalVisibility.add(rootView.getChildAt(i).getVisibility());
+                            // Views already gone may have been hidden by another player, which shows them again itself
+                            if (rootView.getChildAt(i) != mPlayerView && rootView.getChildAt(i).getVisibility() != View.GONE) {
+                                rootViewChildrenOriginalVisibility.put(rootView.getChildAt(i), rootView.getChildAt(i).getVisibility());
                                 rootView.getChildAt(i).setVisibility(View.GONE);
                             }
                         }
@@ -1048,17 +1078,14 @@ public class RNJWPlayerView extends RelativeLayout implements
                             mPlayer.setFullscreen(false, true);
                         }
 
-                        // Strip player view
-                        rootView.removeView(mPlayerView);
+                        // Strip player view, which is not under the root if the player was recreated during PiP
+                        detachPlayerView();
 
                         // Add visibility back to  any other controls
-                        for (int i = 0; i < rootView.getChildCount(); i++) {
-                            rootView.getChildAt(i).setVisibility(rootViewChildrenOriginalVisibility.get(i));
-                        }
-                        // Clear our list of views
-                        rootViewChildrenOriginalVisibility.clear();
+                        showViewsHiddenForPip();
                         // Add player view back in main spot
                         addView(mPlayerView, 0, layoutParams);
+                        mPlayerView.layout(0, 0, getWidth(), getHeight());
                     }
                 }
             }
